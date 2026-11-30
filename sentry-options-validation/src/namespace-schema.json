@@ -53,6 +53,9 @@
             "description": {
               "type": "string"
             },
+            "allow_shape_change": {
+              "type": "boolean"
+            },
             "items": {
               "$ref": "#/$defs/value_type"
             },

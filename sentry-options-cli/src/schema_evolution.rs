@@ -137,6 +137,13 @@ fn compare_schemas(
             }
         }
 
+        // Allows the option schema to change shape
+        let allow_shape_change = new_meta
+            .property_schema
+            .get("allow_shape_change")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+
         // 5c. changing object shape
         if old_meta.option_type == "object" && new_meta.option_type == "object" {
             let old_props = old_meta.property_schema.get("properties");
@@ -147,10 +154,15 @@ fn compare_schemas(
                     context: format!("{}.{}", namespace, key),
                     option_type: "object".to_string(),
                 });
-                errors.push(ValidationError::SchemaError {
-                    file: format!("schemas/{}/schema.json", namespace).into(),
-                    message: format!("Option '{}.{}' object shape was modified", namespace, key),
-                });
+                if !allow_shape_change {
+                    errors.push(ValidationError::SchemaError {
+                        file: format!("schemas/{}/schema.json", namespace).into(),
+                        message: format!(
+                            "Option '{}.{}' object shape was modified",
+                            namespace, key
+                        ),
+                    });
+                }
             }
         }
 
@@ -170,13 +182,15 @@ fn compare_schemas(
                     context: format!("{}.{}", namespace, key),
                     option_type: "array<object>".to_string(),
                 });
-                errors.push(ValidationError::SchemaError {
-                    file: format!("schemas/{}/schema.json", namespace).into(),
-                    message: format!(
-                        "Option '{}.{}' array item object shape was modified",
-                        namespace, key
-                    ),
-                });
+                if !allow_shape_change {
+                    errors.push(ValidationError::SchemaError {
+                        file: format!("schemas/{}/schema.json", namespace).into(),
+                        message: format!(
+                            "Option '{}.{}' array item object shape was modified",
+                            namespace, key
+                        ),
+                    });
+                }
             }
         }
 
@@ -225,7 +239,7 @@ fn compare_schemas(
 ///
 /// # Forbidden changes (will error):
 /// 4. Removing namespaces
-/// 5. Changing option types
+/// 5. Changing option types/shape (shape changes allowed if the option sets `allow_shape_change: true`)
 /// 6. Changing default values
 pub fn detect_changes(
     old_dir: &Path,
@@ -655,6 +669,69 @@ mod tests {
             }
             _ => panic!("Expected ValidationErrors for array item shape change"),
         }
+    }
+
+    #[test]
+    fn test_allow_shape_change_objects() {
+        let (old_dir, new_dir) = setup_dirs();
+
+        let mut old_options = serde_json::Map::new();
+        old_options.insert(
+            "config".to_string(),
+            json!({
+                "type": "object",
+                "properties": {"host": {"type": "string"}},
+                "default": {"host": "localhost"},
+                "description": "Test object option"
+            }),
+        );
+        let old_schema = build_schema(old_options);
+        let changed = modify_schema(&old_schema, |options| {
+            options["config"]["properties"]["port"] = json!({"type": "integer", "optional": true});
+        });
+        create_schema(&old_dir, "test", &old_schema);
+
+        create_schema(&new_dir, "test", &changed);
+        assert!(detect_changes(old_dir.path(), new_dir.path(), "test", false, true).is_err());
+
+        let allowed = modify_schema(&changed, |options| {
+            options["config"]["allow_shape_change"] = json!(true);
+        });
+        create_schema(&new_dir, "test", &allowed);
+        assert!(detect_changes(old_dir.path(), new_dir.path(), "test", false, true).is_ok());
+    }
+
+    #[test]
+    fn test_allow_shape_change_object_array() {
+        let (old_dir, new_dir) = setup_dirs();
+
+        let mut old_options = serde_json::Map::new();
+        old_options.insert(
+            "endpoints".to_string(),
+            json!({
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {"url": {"type": "string"}}
+                },
+                "default": [],
+                "description": "Test array of objects"
+            }),
+        );
+        let old_schema = build_schema(old_options);
+        let changed = modify_schema(&old_schema, |options| {
+            options["endpoints"]["items"]["properties"]["enabled"] = json!({"type": "boolean"});
+        });
+        create_schema(&old_dir, "test", &old_schema);
+
+        create_schema(&new_dir, "test", &changed);
+        assert!(detect_changes(old_dir.path(), new_dir.path(), "test", false, true).is_err());
+
+        let allowed = modify_schema(&changed, |options| {
+            options["endpoints"]["allow_shape_change"] = json!(true);
+        });
+        create_schema(&new_dir, "test", &allowed);
+        assert!(detect_changes(old_dir.path(), new_dir.path(), "test", false, true).is_ok());
     }
 
     #[test]

@@ -1535,6 +1535,39 @@ Error: \"version\" is a required property"
     }
 
     #[test]
+    fn test_allow_shape_change_field() {
+        let temp_dir = TempDir::new().unwrap();
+        create_test_schema(
+            &temp_dir,
+            "test",
+            r#"{
+                "version": "1.0",
+                "type": "object",
+                "properties": {
+                    "config": {
+                        "type": "object",
+                        "properties": {"host": {"type": "string"}},
+                        "default": {"host": "localhost"},
+                        "description": "Flagged object",
+                        "allow_shape_change": true
+                    }
+                }
+            }"#,
+        );
+
+        let registry = SchemaRegistry::from_directory(temp_dir.path()).unwrap();
+        assert!(
+            registry
+                .validate_values("test", &json!({"config": {"host": "x"}}))
+                .is_ok()
+        );
+        assert!(matches!(
+            registry.validate_values("test", &json!({"config": {"host": 1}})),
+            Err(ValidationError::ValueError { .. })
+        ));
+    }
+
+    #[test]
     fn test_object_with_additional_properties() {
         let temp_dir = TempDir::new().unwrap();
         create_test_schema(
