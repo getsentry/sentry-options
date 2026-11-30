@@ -1,4 +1,14 @@
 # Changelog
+## 1.2.19
+
+### New Features ✨
+
+- (cli) Flag to allow option shape changes by @bmckerry in [#212](https://github.com/getsentry/sentry-options/pull/212)
+
+### Internal Changes 🔧
+
+- Modernize lint and CI tooling by @sentry-junior in [#210](https://github.com/getsentry/sentry-options/pull/210)
+
 ## 1.2.18
 
 ### New Features ✨
