@@ -16,9 +16,9 @@ on:
         type: boolean
         default: false
       allow-shape-change:
-        description: "Allow changes to option shape"
-        type: boolean
-        default: false
+        description: "Comma-separated `namespace.key` options allowed to change shape"
+        type: string
+        default: ""
     secrets:
       SENTRY_READONLYBOT_PRIVATE_KEY:
         description: "Private key for the `Sentry Readonly Bot` GitHub App. Only used when a schema deletion is detected, to check out sentry-options-automator."
@@ -73,7 +73,7 @@ jobs:
             --head-sha "${{ github.event.pull_request.head.sha }}" \
             --repo "${{ github.event.repository.name }}" \
             --report-deletions \
-            ${{ inputs.allow-shape-change && '--allow-shape-change' || '' }})
+            --allow-shape-change "${{ inputs.allow-shape-change }}")
 
           echo "deletions=$DELETIONS" >> $GITHUB_OUTPUT
 

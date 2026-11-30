@@ -187,8 +187,12 @@ enum Commands {
         #[arg(long, help = "output the deleted options as a space-separated string")]
         report_deletions: bool,
 
-        #[arg(long, default_value_t = false, help = "allow changes to option shape")]
-        allow_shape_change: bool,
+        #[arg(
+            long,
+            value_delimiter = ',',
+            help = "comma-separated `namespace.key` options allowed to change shape"
+        )]
+        allow_shape_change: Vec<String>,
     },
     #[command(name = "check-option-usage")]
     CheckOptionUsage {
@@ -319,7 +323,7 @@ fn cli_validate_schema_changes(
     head_sha: String,
     repo: String,
     report_deletions: bool,
-    allow_shape_change: bool,
+    allow_shape_change: Vec<String>,
     quiet: bool,
 ) -> Result<()> {
     let base_temp = tempfile::tempdir()?;
@@ -343,7 +347,7 @@ fn cli_validate_schema_changes(
         &head_extracted,
         &repo,
         report_deletions,
-        allow_shape_change,
+        &allow_shape_change,
         quiet,
     )?;
 
