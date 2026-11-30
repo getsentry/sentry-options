@@ -54,6 +54,7 @@ The meta-schema that enforces all of this is `sentry-options-validation/src/name
 ### Option types
 
 Each non-feature option requires `type`, `default`, and `description`.
+Object and array-of-object options may also set `"allow_shape_change": true` to skip the [shape-change check](#schema-evolution--validation).
 
 **Primitives** — `string`, `integer`, `number`, `boolean`:
 
@@ -257,7 +258,7 @@ The `validate-schema` reusable workflow runs on schema PRs and enforces (`sentry
 | Remove a namespace | ❌ |
 | Change an option's type | ❌ |
 | Change an option's default | ❌ |
-| Change an object / array-of-object shape | ❌ (`ShapeChanged`, unless the option is listed in `allow-shape-change`) |
+| Change an object / array-of-object shape | ❌ (`ShapeChanged`), unless the option sets `"allow_shape_change": true` |
 
 New namespaces must be named `{repo}` (exact) or `{repo}-*` (prefixed with `{repo}-`).
 

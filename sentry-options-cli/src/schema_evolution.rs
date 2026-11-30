@@ -69,7 +69,6 @@ fn compare_schemas(
     namespace: &str,
     old_options: &HashMap<String, OptionMetadata>,
     new_options: &HashMap<String, OptionMetadata>,
-    allow_shape_change: &[String],
     changelog: &mut Vec<SchemaChangeAction>,
     errors: &mut Vec<ValidationError>,
 ) {
@@ -138,6 +137,13 @@ fn compare_schemas(
             }
         }
 
+        // Allows the option schema to change shape
+        let allow_shape_change = new_meta
+            .property_schema
+            .get("allow_shape_change")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
+
         // 5c. changing object shape
         if old_meta.option_type == "object" && new_meta.option_type == "object" {
             let old_props = old_meta.property_schema.get("properties");
@@ -148,7 +154,7 @@ fn compare_schemas(
                     context: format!("{}.{}", namespace, key),
                     option_type: "object".to_string(),
                 });
-                if !allow_shape_change.contains(&format!("{}.{}", namespace, key)) {
+                if !allow_shape_change {
                     errors.push(ValidationError::SchemaError {
                         file: format!("schemas/{}/schema.json", namespace).into(),
                         message: format!(
@@ -176,7 +182,7 @@ fn compare_schemas(
                     context: format!("{}.{}", namespace, key),
                     option_type: "array<object>".to_string(),
                 });
-                if !allow_shape_change.contains(&format!("{}.{}", namespace, key)) {
+                if !allow_shape_change {
                     errors.push(ValidationError::SchemaError {
                         file: format!("schemas/{}/schema.json", namespace).into(),
                         message: format!(
@@ -233,14 +239,13 @@ fn compare_schemas(
 ///
 /// # Forbidden changes (will error):
 /// 4. Removing namespaces
-/// 5. Changing option types/shape (shape changes allowed for `namespace.key` entries in `allow_shape_change`)
+/// 5. Changing option types/shape (shape changes allowed if the option sets `allow_shape_change: true`)
 /// 6. Changing default values
 pub fn detect_changes(
     old_dir: &Path,
     new_dir: &Path,
     repo_name: &str,
     report_deletions: bool,
-    allow_shape_change: &[String],
     quiet: bool,
 ) -> ValidationResult<()> {
     let old_registry = SchemaRegistry::from_directory(old_dir)?;
@@ -290,7 +295,6 @@ pub fn detect_changes(
             namespace,
             &old_schema.options,
             &new_schema.options,
-            allow_shape_change,
             &mut changelog,
             &mut errors,
         );
@@ -415,7 +419,7 @@ mod tests {
         create_schema(&old_dir, "test", &schema);
         create_schema(&new_dir, "test", &schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_ok());
     }
 
@@ -430,7 +434,7 @@ mod tests {
         create_schema(&old_dir, "test", &schema);
         // new_dir is empty - namespace was removed
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_err());
         match result {
             Err(ValidationError::ValidationErrors(errors)) => {
@@ -459,7 +463,7 @@ mod tests {
         create_schema(&old_dir, "test", &old_schema);
         create_schema(&new_dir, "test", &new_schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_ok());
     }
 
@@ -480,7 +484,7 @@ mod tests {
         create_schema(&old_dir, "test", &old_schema);
         create_schema(&new_dir, "test", &new_schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_err());
         match result {
             Err(ValidationError::ValidationErrors(errors)) => {
@@ -524,7 +528,7 @@ mod tests {
         create_schema(&old_dir, "test", &old_schema);
         create_schema(&new_dir, "test", &new_schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_err());
         match result {
             Err(ValidationError::ValidationErrors(errors)) => {
@@ -576,7 +580,7 @@ mod tests {
         create_schema(&old_dir, "test", &old_schema);
         create_schema(&new_dir, "test", &new_schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_err());
         match result {
             Err(ValidationError::ValidationErrors(errors)) => {
@@ -608,7 +612,7 @@ mod tests {
         create_schema(&old_dir, "test", &schema);
         create_schema(&new_dir, "test", &schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_ok());
     }
 
@@ -657,7 +661,7 @@ mod tests {
         create_schema(&old_dir, "test", &old_schema);
         create_schema(&new_dir, "test", &new_schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_err());
         match result {
             Err(ValidationError::ValidationErrors(errors)) => {
@@ -682,38 +686,19 @@ mod tests {
             }),
         );
         let old_schema = build_schema(old_options);
-
-        // Add an optional field, keeping the default the same
-        let new_schema = modify_schema(&old_schema, |options| {
+        let changed = modify_schema(&old_schema, |options| {
             options["config"]["properties"]["port"] = json!({"type": "integer", "optional": true});
         });
-
         create_schema(&old_dir, "test", &old_schema);
-        create_schema(&new_dir, "test", &new_schema);
 
-        assert!(detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true).is_err());
-        assert!(
-            detect_changes(
-                old_dir.path(),
-                new_dir.path(),
-                "test",
-                false,
-                &["test.other".into()],
-                true
-            )
-            .is_err()
-        );
-        assert!(
-            detect_changes(
-                old_dir.path(),
-                new_dir.path(),
-                "test",
-                false,
-                &["test.config".into()],
-                true
-            )
-            .is_ok()
-        );
+        create_schema(&new_dir, "test", &changed);
+        assert!(detect_changes(old_dir.path(), new_dir.path(), "test", false, true).is_err());
+
+        let allowed = modify_schema(&changed, |options| {
+            options["config"]["allow_shape_change"] = json!(true);
+        });
+        create_schema(&new_dir, "test", &allowed);
+        assert!(detect_changes(old_dir.path(), new_dir.path(), "test", false, true).is_ok());
     }
 
     #[test]
@@ -734,26 +719,19 @@ mod tests {
             }),
         );
         let old_schema = build_schema(old_options);
-
-        let new_schema = modify_schema(&old_schema, |options| {
+        let changed = modify_schema(&old_schema, |options| {
             options["endpoints"]["items"]["properties"]["enabled"] = json!({"type": "boolean"});
         });
-
         create_schema(&old_dir, "test", &old_schema);
-        create_schema(&new_dir, "test", &new_schema);
 
-        assert!(detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true).is_err());
-        assert!(
-            detect_changes(
-                old_dir.path(),
-                new_dir.path(),
-                "test",
-                false,
-                &["test.endpoints".into()],
-                true
-            )
-            .is_ok()
-        );
+        create_schema(&new_dir, "test", &changed);
+        assert!(detect_changes(old_dir.path(), new_dir.path(), "test", false, true).is_err());
+
+        let allowed = modify_schema(&changed, |options| {
+            options["endpoints"]["allow_shape_change"] = json!(true);
+        });
+        create_schema(&new_dir, "test", &allowed);
+        assert!(detect_changes(old_dir.path(), new_dir.path(), "test", false, true).is_ok());
     }
 
     #[test]
@@ -773,7 +751,7 @@ mod tests {
         create_schema(&old_dir, "test", &old_schema);
         create_schema(&new_dir, "test", &new_schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_err());
         match result {
             Err(ValidationError::ValidationErrors(errors)) => {
@@ -798,7 +776,7 @@ mod tests {
         create_schema(&new_dir, "test", &schema);
         create_schema(&new_dir, "test-new", &schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_ok());
     }
 
@@ -819,7 +797,7 @@ mod tests {
         create_schema(&old_dir, "test", &old_schema);
         create_schema(&new_dir, "test", &new_schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_ok());
     }
 
@@ -840,7 +818,7 @@ mod tests {
         create_schema(&old_dir, "test", &old_schema);
         create_schema(&new_dir, "test", &new_schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_err());
         match result {
             Err(ValidationError::ValidationErrors(errors)) => {
@@ -871,7 +849,7 @@ mod tests {
         create_schema(&new_dir, "test-ns1", &schema1);
         create_schema(&new_dir, "test-ns2", &schema2);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "test", false, true);
         assert!(result.is_ok());
     }
 
@@ -886,7 +864,7 @@ mod tests {
         create_schema(&old_dir, "myrepo", &schema);
         create_schema(&new_dir, "myrepo", &schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "myrepo", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "myrepo", false, true);
         assert!(result.is_ok());
     }
 
@@ -901,7 +879,7 @@ mod tests {
         create_schema(&old_dir, "myrepo-testing", &schema);
         create_schema(&new_dir, "myrepo-testing", &schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "myrepo", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "myrepo", false, true);
         assert!(result.is_ok());
     }
 
@@ -915,7 +893,7 @@ mod tests {
 
         create_schema(&new_dir, "other-testing", &schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "myrepo", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "myrepo", false, true);
         assert!(result.is_err());
         match result {
             Err(ValidationError::ValidationErrors(errors)) => {
@@ -935,7 +913,7 @@ mod tests {
 
         create_schema(&new_dir, "testing", &schema);
 
-        let result = detect_changes(old_dir.path(), new_dir.path(), "myrepo", false, &[], true);
+        let result = detect_changes(old_dir.path(), new_dir.path(), "myrepo", false, true);
         assert!(result.is_err());
         match result {
             Err(ValidationError::ValidationErrors(errors)) => {

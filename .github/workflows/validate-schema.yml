@@ -15,10 +15,6 @@ on:
         description: "Build CLI from source instead of downloading release binary"
         type: boolean
         default: false
-      allow-shape-change:
-        description: "Comma-separated `namespace.key` options allowed to change shape"
-        type: string
-        default: ""
     secrets:
       SENTRY_READONLYBOT_PRIVATE_KEY:
         description: "Private key for the `Sentry Readonly Bot` GitHub App. Only used when a schema deletion is detected, to check out sentry-options-automator."
@@ -72,8 +68,7 @@ jobs:
             --base-sha "${{ github.event.pull_request.base.sha }}" \
             --head-sha "${{ github.event.pull_request.head.sha }}" \
             --repo "${{ github.event.repository.name }}" \
-            --report-deletions \
-            --allow-shape-change "${{ inputs.allow-shape-change }}")
+            --report-deletions)
 
           echo "deletions=$DELETIONS" >> $GITHUB_OUTPUT
 
