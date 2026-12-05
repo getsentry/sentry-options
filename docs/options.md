@@ -578,6 +578,6 @@ Similar to options, deleting a feature flag requires removing 3 components:
 2. The definition: the `feature.` entry in `sentry-options/schemas/{namespace}/schema.json`. For sentry and getsentry, it is the `manager.add` call in sentry's `temporary.py` or `permanent.py`, or getsentry's `features.py`.
 3. The value (in `sentry-options-automator`)
 
-The above ordering is recommended to prevent any regressions in behavior. **1.** and **2.** can be done simultaneously in the same PR. Once the definition is removed the value is no longer read, but nothing flags a leftover `flagpole.yaml` block, so please remove the value yourself.
+The above ordering is recommended to prevent any regressions in behavior. **1.** and **2.** can be done simultaneously in the same PR. Once the definition is removed the value is no longer read, but nothing flags a leftover value in `sentry-options-automator`, so please remove the value yourself.
 
 If you remove the value (**3.**) first, the flag turns off for everyone. The sentry-options client returns `False` for a flag with no value, and sentry and getsentry fall back to the `default=` in `manager.add`, usually `False`. If you remove the definition (**2.**) while checks remain, `has()` returns `False`. sentry and getsentry also report the error to Sentry.
