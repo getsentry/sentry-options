@@ -2,10 +2,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import TypeAlias
 
-JsonPrimitive: TypeAlias = str | int | float | bool | None
-OptionValue: TypeAlias = JsonPrimitive | list['OptionValue'] | dict[str, 'OptionValue']
+type JsonPrimitive = str | int | float | bool | None
+type OptionValue = JsonPrimitive | list[OptionValue] | dict[str, OptionValue]
 
 def init(
     on_propagation: Callable[[str, float], None] | None = None,
