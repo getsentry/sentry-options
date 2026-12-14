@@ -401,6 +401,14 @@ The above ordering is recommended to prevent any regressions in behaviour. **1.*
 
 If you remove the value (**3.**) first, the code will revert to using the default. If you remove the definition (**2.**) first, the usage will throw an error, either in CI or production (!!).
 
+The `getsentry` namespace, which serves sentry and getsentry options, uses a different order. sentry-options-automator fails validation while a `getsentry` value has no schema entry, so the value goes before the definition:
+
+1. Remove the readers and the `register()` call in sentry or getsentry, then wait for the deploy.
+2. Remove the values from every target in `sentry-options-automator`.
+3. Remove the definition from getsentry's `sentry-options/schemas/getsentry/schema.json`.
+
+getsentry calls the `validate-schema` workflow with `fail-on-option-usage: true`, so its schema CI fails when a deleted option still has values.
+
 ## Reading a feature flag
 
 The value of a feature flag, unlike options, is evaluated based on some sort of context. For example, a feature flag is set to `true` when certain conditions regarding rollout, org, or project are `true`. After passing in and populating a `FeatureContext`, you can call `has()` and branch off of it. This is useful for targeting a subset of orgs, or rolling out to a random subset of orgs.

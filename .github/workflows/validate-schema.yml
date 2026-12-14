@@ -15,6 +15,10 @@ on:
         description: "Build CLI from source instead of downloading release binary"
         type: boolean
         default: false
+      fail-on-option-usage:
+        description: "Fail instead of warn when a deleted option still has values in sentry-options-automator"
+        type: boolean
+        default: false
     secrets:
       SENTRY_READONLYBOT_PRIVATE_KEY:
         description: "Private key for the `Sentry Readonly Bot` GitHub App. Only used when a schema deletion is detected, to check out sentry-options-automator."
@@ -101,6 +105,7 @@ jobs:
         if: steps.validate.outputs.deletions != ''
         env:
           DELETIONS: ${{ steps.validate.outputs.deletions }}
+          FAIL_ON_OPTION_USAGE: ${{ inputs.fail-on-option-usage }}
         run: |
           set -euo pipefail
 
@@ -108,8 +113,11 @@ jobs:
             --deletions "$DELETIONS" \
             --root ./option-values)
 
-          if [ -n "$RESULT" ]; then
-            echo "::warning::The following deleted options still have values in sentry-options-automator: $RESULT"
-          else
+          if [ -z "$RESULT" ]; then
             echo "All deleted options are safe to remove"
+          elif [ "$FAIL_ON_OPTION_USAGE" = "true" ]; then
+            echo "::error::Remove the values of these options from sentry-options-automator before deleting them from the schema: $RESULT"
+            exit 1
+          else
+            echo "::warning::The following deleted options still have values in sentry-options-automator: $RESULT"
           fi
