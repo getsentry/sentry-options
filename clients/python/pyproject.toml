@@ -7,7 +7,7 @@ name = "sentry_options"
 version = "1.2.19"
 description = "Python client for sentry-options using Rust validation"
 license = "Apache-2.0"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 authors = [
     { name = "Sentry", email = "oss@sentry.io" }
 ]
@@ -25,7 +25,7 @@ dev = ["maturin", "pytest", "pyperf"]
 Homepage = "https://github.com/getsentry/sentry-options"
 
 [tool.maturin]
-features = ["pyo3/extension-module", "pyo3/abi3-py311"]
+features = ["pyo3/extension-module", "pyo3/abi3-py313"]
 module-name = "sentry_options._core"
 # py.typed and _core.pyi are auto-included in wheels via python-source
 python-source = "python"

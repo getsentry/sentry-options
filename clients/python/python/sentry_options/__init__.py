@@ -8,8 +8,6 @@ The library watches for file changes and refreshes values automatically.
 
 from __future__ import annotations
 
-from typing import TypeAlias
-
 from sentry_options._core import condition_operators
 from sentry_options._core import feature_property
 from sentry_options._core import FeatureChecker
@@ -27,8 +25,8 @@ from sentry_options._core import SchemaRegistry
 from sentry_options._core import UnknownNamespaceError
 from sentry_options._core import UnknownOptionError
 
-JsonPrimitive: TypeAlias = str | int | float | bool | None
-OptionValue: TypeAlias = JsonPrimitive | list['OptionValue'] | dict[str, 'OptionValue']
+type JsonPrimitive = str | int | float | bool | None
+type OptionValue = JsonPrimitive | list[OptionValue] | dict[str, OptionValue]
 
 
 __all__ = [
