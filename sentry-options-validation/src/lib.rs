@@ -199,20 +199,20 @@ impl NamespaceSchema {
     /// # Errors
     /// Returns error if values don't match the schema
     pub fn validate_values(&self, values: &Value) -> ValidationResult<()> {
-        let output = self.validator.evaluate(values);
-        if output.flag().valid {
+        let errors: Vec<String> = self
+            .validator
+            .iter_errors(values)
+            .map(|e| {
+                format!(
+                    "\n\t{} {}",
+                    e.instance_path().as_str().trim_start_matches("/"),
+                    e
+                )
+            })
+            .collect();
+        if errors.is_empty() {
             Ok(())
         } else {
-            let errors: Vec<String> = output
-                .iter_errors()
-                .map(|e| {
-                    format!(
-                        "\n\t{} {}",
-                        e.instance_location.as_str().trim_start_matches("/"),
-                        e.error
-                    )
-                })
-                .collect();
             Err(ValidationError::ValueError {
                 namespace: self.namespace.clone(),
                 errors: errors.join(""),
@@ -406,16 +406,14 @@ impl SchemaRegistry {
         path: &Path,
         namespace_validator: &jsonschema::Validator,
     ) -> ValidationResult<()> {
-        let output = namespace_validator.evaluate(schema_data);
+        let errors: Vec<String> = namespace_validator
+            .iter_errors(schema_data)
+            .map(|e| format!("Error: {e}"))
+            .collect();
 
-        if output.flag().valid {
+        if errors.is_empty() {
             Ok(())
         } else {
-            let errors: Vec<String> = output
-                .iter_errors()
-                .map(|e| format!("Error: {}", e.error))
-                .collect();
-
             Err(ValidationError::SchemaError {
                 file: path.to_path_buf(),
                 message: format!("Schema validation failed:\n{}", errors.join("\n")),
