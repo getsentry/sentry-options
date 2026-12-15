@@ -39,7 +39,10 @@ jobs:
 
       - name: Install Rust Toolchain
         if: inputs.build-from-source
-        run: rustup toolchain install stable --profile minimal --no-self-update
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.12.5
+          install_args: rust
 
       - name: Cache Cargo
         if: inputs.build-from-source

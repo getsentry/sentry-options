@@ -4,7 +4,7 @@
 //! to replicate real application behavior.
 //!
 //! Requires SENTRY_OPTIONS_DIR to be set to an absolute path
-//! (e.g., in .envrc or CI config).
+//! (e.g., in mise.toml or CI config).
 
 use sentry_options::init;
 use sentry_options::testing::override_options;
