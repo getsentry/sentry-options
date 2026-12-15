@@ -3,7 +3,7 @@
 //! Uses the sentry-options-testing schema from sentry-options/schemas/.
 //!
 //! Requires SENTRY_OPTIONS_DIR to be set to an absolute path
-//! (e.g., in .envrc or CI config).
+//! (e.g., in mise.toml or CI config).
 
 use sentry_options::testing::override_options;
 use sentry_options::{NamespaceOptions, init, options};

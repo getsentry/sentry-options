@@ -28,8 +28,6 @@ repos:
     hooks:
     -   id: shellcheck
         args: [--shell=sh, --enable=check-extra-masked-returns]
-        # direnv runs .envrc with bash.
-        exclude: ^\.envrc$
 -   repo: local
     hooks:
     - id: sentry-options-gen-stubs
