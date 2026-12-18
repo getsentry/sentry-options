@@ -20,6 +20,3 @@ targets:
   - name: crates
   - name: pypi
     includeNames: /^sentry_options.*$/
-  - name: sentry-pypi
-    includeNames: /^sentry_options.*\.whl$/
-    internalPypiRepo: getsentry/pypi
