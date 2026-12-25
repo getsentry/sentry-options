@@ -83,7 +83,7 @@
         "minimum": 0,
         "maximum": 100,
         "default": 100,
-        "description": "Percentage of matching contexts granted the feature (0-100)."
+        "description": "Percentage of matching contexts granted the feature (0-100). Uses flagpole's inclusive bucket comparison (id % 100 <= rollout), so rollout N grants bucket N as well and covers one more of the 100 buckets than N suggests."
       }
     },
     "required": ["name", "conditions"],
