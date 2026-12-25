@@ -305,9 +305,24 @@ impl Feature {
     }
 }
 
+/// Reads a rollout percentage. JSON Schema treats whole-number floats such as
+/// `0.0` as integers, so accept them too; reject fractions, negatives and
+/// values above 100 when present.
+fn parse_rollout(value: &Value) -> Option<u64> {
+    if let Some(rollout) = value.as_u64() {
+        return Some(rollout);
+    }
+    let rollout = value.as_f64()?;
+    (rollout.is_finite() && rollout.fract() == 0.0 && (0.0..=100.0).contains(&rollout))
+        .then_some(rollout as u64)
+}
+
 impl Segment {
     fn from_json(value: &Value) -> Option<Self> {
-        let rollout = value.get("rollout").and_then(|v| v.as_u64()).unwrap_or(100);
+        let rollout = match value.get("rollout") {
+            Some(rollout) => parse_rollout(rollout)?,
+            None => 100,
+        };
         let conditions = value
             .get("conditions")
             .and_then(|v| v.as_array())
@@ -942,6 +957,43 @@ mod tests {
 
         let (opts_at, _t1) = setup_feature_options(&feature_json(true, id_mod, &cond));
         assert!(check(&opts_at, "organizations:test-feature", &ctx));
+    }
+
+    #[test]
+    fn test_rollout_accepts_whole_number_floats() {
+        let mut ctx = FeatureContext::new();
+        ctx.insert("organization_id", json!(123));
+        ctx.identity_fields(vec!["organization_id"]);
+
+        let feature = |rollout: Value| {
+            let value = json!({
+                "segments": [{"rollout": rollout, "conditions": []}]
+            });
+            Feature::from_json("organizations:test-feature", &value)
+        };
+
+        let disabled = feature(json!(0.0)).unwrap();
+        assert!(!disabled.matches(&ctx));
+        let enabled = feature(json!(100.0)).unwrap();
+        assert!(enabled.matches(&ctx));
+        // Bucket 56 on identity alone: 55.0 excludes it and 56.0 includes it.
+        assert!(!feature(json!(55.0)).unwrap().matches(&ctx));
+        assert!(feature(json!(56.0)).unwrap().matches(&ctx));
+    }
+
+    #[test]
+    fn test_rollout_rejects_non_integer_values() {
+        for rollout in [json!(50.5), json!(-1.0), json!(101.0), json!("50")] {
+            let value = json!({
+                "segments": [{"rollout": rollout, "conditions": []}]
+            });
+            let feature = Feature::from_json("organizations:test-feature", &value).unwrap();
+            assert!(feature.segments.is_empty(), "rollout {rollout}");
+            assert!(
+                !feature.matches(&FeatureContext::new()),
+                "rollout {rollout}"
+            );
+        }
     }
 
     #[test]
