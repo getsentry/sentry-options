@@ -31,10 +31,17 @@ jobs:
           install_args: rust uv
           cache: false
 
-      - uses: getsentry/action-setup-venv@5a80476d175edf56cb205b08bc58986fa99d1725 # v3.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          cache-dependency-path: uv.lock
-          install-cmd: uv sync --frozen --active
+          python-version-file: .python-version
+
+      - name: Cache uv downloads
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ runner.arch }}-${{ env.pythonLocation }}-${{ hashFiles('uv.lock') }}
+
+      - run: uv sync --frozen
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -42,12 +49,12 @@ jobs:
           key: cache-epoch-1|${{ env.pythonLocation }}|${{ hashFiles('.pre-commit-config.yaml', 'uv.lock') }}
 
       - name: Prepare prek hooks
-        run: prek prepare-hooks
+        run: uv run --frozen prek prepare-hooks
 
       - name: Run prek
         env:
           CHANGED_FILES: ${{ steps.changes.outputs.all_files }}
-        run: scripts/prek-changed-files.sh
+        run: uv run --frozen scripts/prek-changed-files.sh
 
   build-python:
     name: Build Python (${{ matrix.target }})
@@ -227,6 +234,8 @@ jobs:
     strategy:
       matrix:
         python: ['3.13', '3.14', '3.15']
+    env:
+      UV_PYTHON: ${{ matrix.python }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -238,12 +247,18 @@ jobs:
           install_args: rust uv
           cache: false
 
-      - uses: getsentry/action-setup-venv@5a80476d175edf56cb205b08bc58986fa99d1725 # v3.2.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-          cache-dependency-path: clients/python/uv.lock
-          install-cmd: uv sync --frozen --extra dev
-          working-directory: clients/python
+
+      - name: Cache uv downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ runner.os }}-${{ runner.arch }}-${{ env.pythonLocation }}-${{ hashFiles('clients/python/uv.lock') }}
+
+      - run: uv sync --frozen --extra dev
+        working-directory: clients/python
 
       - uses: swatinem/rust-cache@98c8021b550208e191a6a3145459bfc9fb29c4c0 # v2.8.0
         with:

@@ -5,7 +5,7 @@ minimum_release_age = "7d"
 
 [tools]
 rust = { version = "1.100.1", profile = "minimal", components = "rustfmt,clippy" }
-uv = "0.13.8"
+uv = "0.14.0"
 
 [env]
 _.file = ".env"
