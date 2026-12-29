@@ -41,7 +41,7 @@ jobs:
           path: ~/.cache/uv
           key: uv-${{ runner.os }}-${{ runner.arch }}-${{ env.pythonLocation }}-${{ hashFiles('uv.lock') }}
 
-      - run: uv sync --frozen
+      - run: uv sync --locked
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -49,12 +49,12 @@ jobs:
           key: cache-epoch-1|${{ env.pythonLocation }}|${{ hashFiles('.pre-commit-config.yaml', 'uv.lock') }}
 
       - name: Prepare prek hooks
-        run: uv run --frozen prek prepare-hooks
+        run: uv run --locked prek prepare-hooks
 
       - name: Run prek
         env:
           CHANGED_FILES: ${{ steps.changes.outputs.all_files }}
-        run: uv run --frozen scripts/prek-changed-files.sh
+        run: uv run --locked scripts/prek-changed-files.sh
 
   build-python:
     name: Build Python (${{ matrix.target }})
@@ -257,7 +257,7 @@ jobs:
           path: ~/.cache/uv
           key: uv-${{ runner.os }}-${{ runner.arch }}-${{ env.pythonLocation }}-${{ hashFiles('clients/python/uv.lock') }}
 
-      - run: uv sync --frozen --extra dev
+      - run: uv sync --locked --extra dev
         working-directory: clients/python
 
       - uses: swatinem/rust-cache@98c8021b550208e191a6a3145459bfc9fb29c4c0 # v2.8.0
@@ -266,11 +266,11 @@ jobs:
 
       - name: Build extension
         working-directory: clients/python
-        run: uv run maturin develop
+        run: uv run --locked maturin develop
 
       - name: Run tests
         working-directory: clients/python
-        run: uv run pytest tests -xvs
+        run: uv run --locked pytest tests -xvs
 
   collector:
     needs: [build-python, build-python-sdist, build-rust, pre-commit, rust-lint, rust-test, validate-schema-changes, python-client-test]
